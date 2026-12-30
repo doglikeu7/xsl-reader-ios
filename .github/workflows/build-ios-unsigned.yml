@@ -1,0 +1,50 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/**'
+      - 'ios/**'
+      - '.github/workflows/build-ios-unsigned.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync web assets
+        run: |
+          rm -rf ios/XslReader/web
+          cp -R mobile ios/XslReader/web
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project XslReader.xcodeproj -scheme XslReader -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$PWD/build/XslReader.xcarchive" \
+            PRODUCT_BUNDLE_IDENTIFIER=local.xslreader.mobile \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R ios/build/XslReader.xcarchive/Products/Applications/XslReader.app dist/Payload/
+          cd dist
+          zip -qry XslReader-unsigned.ipa Payload
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XslReader-unsigned-ipa
+          path: dist/XslReader-unsigned.ipa
+          if-no-files-found: error
