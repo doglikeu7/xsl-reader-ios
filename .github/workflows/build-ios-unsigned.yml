@@ -10,7 +10,13 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub has had long queues for hosted macOS runners since late Dec 2026;
+        # queue both arm64 and Intel pools and use whichever gets a machine first.
+        runner: [macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +51,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XslReader-unsigned-ipa
+          name: XslReader-unsigned-ipa-${{ matrix.runner }}
           path: dist/XslReader-unsigned.ipa
           if-no-files-found: error
